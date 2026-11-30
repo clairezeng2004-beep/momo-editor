@@ -284,6 +284,7 @@ const Editor = () => {
   }, [syncTextareaHeight]);
 
   const isLongRatio = ratio.id === "long";
+  const useNotesLayout = !("isCustom" in template);
   const cardHeight = isLongRatio ? (CARD_WIDTH / 3) * 4 : (CARD_WIDTH / ratio.width) * ratio.height;
 
   // Preprocess: single newline → double newline for paragraph breaks
@@ -330,12 +331,12 @@ const Editor = () => {
   }, []);
 
   const getHtml = useCallback(() => {
-    if (template.id === "apple-notes") {
+    if (useNotesLayout) {
       return marked.parse(markdown, { async: false, breaks: true }) as string;
     }
     const processed = preprocessMarkdown(markdown);
     return marked.parse(processed, { async: false }) as string;
-  }, [markdown, preprocessMarkdown, template.id]);
+  }, [markdown, preprocessMarkdown, useNotesLayout]);
 
   // When markdown changes from textarea, reset directHtml
   const handleMarkdownChange = useCallback(
@@ -828,6 +829,7 @@ const Editor = () => {
           textAlign={textAlign}
           templateClassName={template.className}
           templateBackground={template.background}
+          useNotesLayout={useNotesLayout}
           onContentChange={handleContentChange}
           contentRef={contentRef}
           directHtml={directHtml}

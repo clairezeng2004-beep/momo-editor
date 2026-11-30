@@ -8,6 +8,7 @@ interface PaginatedPreviewProps {
   textAlign: string;
   templateClassName: string;
   templateBackground: string;
+  useNotesLayout: boolean;
   onContentChange: () => void;
   contentRef: React.RefObject<HTMLDivElement>;
   directHtml: string | null;
@@ -105,6 +106,7 @@ const PaginatedPreview = ({
   textAlign,
   templateClassName,
   templateBackground,
+  useNotesLayout,
   onContentChange,
   contentRef,
   directHtml,
@@ -120,15 +122,15 @@ const PaginatedPreview = ({
   const [pagination, setPagination] = useState<PaginationState>({ offsets: [0], heights: [1] });
   const isEditingRef = useRef(false);
 
-  const isAppleNotes = templateClassName === "template-apple-notes";
-  const lineHeightRatio = isAppleNotes ? APPLE_NOTES_LINE_HEIGHT : DEFAULT_LINE_HEIGHT;
+  const cardClassName = useNotesLayout ? `${templateClassName} notes-card-layout` : templateClassName;
+  const lineHeightRatio = useNotesLayout ? APPLE_NOTES_LINE_HEIGHT : DEFAULT_LINE_HEIGHT;
   const lineHeight = fontSize * lineHeightRatio;
-  const padding = isAppleNotes
+  const padding = useNotesLayout
     ? { x: fontSize * 1.35, top: fontSize * 1.45, bottom: fontSize }
     : { x: fontSize * 1.6, top: fontSize * 1.8, bottom: fontSize * 1.8 };
   const cardPadding = `${padding.top}px ${padding.x}px ${padding.bottom}px`;
-  const footerHeight = footerEnabled ? (isAppleNotes ? 16 : FOOTER_HEIGHT) : 0;
-  const footerGap = footerEnabled && isAppleNotes ? 4 : 0;
+  const footerHeight = footerEnabled ? (useNotesLayout ? 16 : FOOTER_HEIGHT) : 0;
+  const footerGap = footerEnabled && useNotesLayout ? 4 : 0;
   const verticalPadding = padding.top + padding.bottom;
   const rawContentHeight = cardHeight - verticalPadding - footerHeight - footerGap;
   const contentAreaHeight = Math.max(lineHeight, Math.floor(rawContentHeight));
@@ -257,7 +259,7 @@ const PaginatedPreview = ({
   useEffect(() => {
     const timer = setTimeout(paginate, 50);
     return () => clearTimeout(timer);
-  }, [html, paginate, fontSize, cardWidth, cardHeight, footerEnabled, disablePagination, templateClassName]);
+  }, [html, paginate, fontSize, cardWidth, cardHeight, footerEnabled, disablePagination, cardClassName]);
 
   useEffect(() => {
     if (editableRef.current && contentRef) {
@@ -294,7 +296,7 @@ const PaginatedPreview = ({
     <>
       {/* Measurement container: mirrors display card hierarchy for accurate line measurement */}
       <div
-        className={`${templateClassName}`}
+        className={cardClassName}
         style={{
           position: "absolute",
           top: 0,
@@ -344,7 +346,7 @@ const PaginatedPreview = ({
                 ref={(el) => {
                   cardRefs.current[idx] = el;
                 }}
-                className={`${templateClassName} shadow-2xl relative`}
+                className={`${cardClassName} shadow-2xl relative`}
                 data-page-index={idx}
                 style={{
                   width: cardWidth,
@@ -359,7 +361,7 @@ const PaginatedPreview = ({
                   overflow: "hidden",
                   display: "flex",
                   flexDirection: "column",
-                  justifyContent: isAppleNotes ? "flex-start" : "space-between",
+                  justifyContent: useNotesLayout ? "flex-start" : "space-between",
                   rowGap: footerGap,
                   background: templateBackground,
                   wordBreak: "break-word",
