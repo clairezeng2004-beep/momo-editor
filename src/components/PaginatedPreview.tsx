@@ -361,7 +361,6 @@ const PaginatedPreview = ({
                   overflow: "hidden",
                   display: "flex",
                   flexDirection: "column",
-                  justifyContent: useNotesLayout ? "flex-start" : "space-between",
                   rowGap: footerGap,
                   background: templateBackground,
                   wordBreak: "break-word",
@@ -434,6 +433,7 @@ const PaginatedPreview = ({
                       letterSpacing: "0.02em",
                       flexShrink: 0,
                       margin: `0 -${padding.x}px`,
+                      marginTop: disablePagination ? 0 : "auto",
                       padding: `0 ${padding.x}px`,
                     }}
                   >
