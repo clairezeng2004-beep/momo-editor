@@ -5,10 +5,10 @@ import { marked } from "marked";
 import { TEMPLATES, ASPECT_RATIOS } from "@/lib/templates";
 import { COLOR_PALETTE } from "@/lib/colors";
 import type { TemplateStyle, AspectRatio } from "@/lib/templates";
-import { Download, Type, Ratio, Eye, Edit3, Undo2, Redo2, Plus, FileText, Trash2, ChevronDown, Palette, Pencil, ChevronRight, Menu, LogOut, Upload, Pipette } from "lucide-react";
+import { Download, Type, Ratio, Eye, Edit3, Undo2, Redo2, Plus, FileText, Trash2, ChevronDown, Palette, Pencil, ChevronRight, Menu, LogIn, LogOut, Upload, Pipette } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import FormatToolbar from "@/components/FormatToolbar";
 import FloatingToolbar from "@/components/FloatingToolbar";
 import PaginatedPreview from "@/components/PaginatedPreview";
@@ -16,6 +16,7 @@ import TemplateEditor from "@/components/TemplateEditor";
 import { getDefaultMarkdown } from "@/components/DefaultMarkdownEditor";
 import { useHistory } from "@/hooks/use-history";
 import { useCloudDrafts } from "@/hooks/use-cloud-drafts";
+import { useDrafts } from "@/hooks/use-drafts";
 import { useCustomTemplates } from "@/hooks/use-custom-templates";
 import type { CustomTemplate } from "@/hooks/use-custom-templates";
 import {
@@ -156,10 +157,24 @@ const RatioSelector = ({
 );
 
 const Index = () => {
-  const { user, loading: authLoading, signOut } = useAuth();
-  const navigate = useNavigate();
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-muted-foreground text-sm">加载中...</div>
+      </div>
+    );
+  }
+  return <Editor key={user?.id ?? "local"} />;
+};
+
+const Editor = () => {
+  const { user, signOut } = useAuth();
   const defaultMarkdown = getDefaultMarkdown();
-  const drafts = useCloudDrafts(defaultMarkdown);
+  const localDrafts = useDrafts(defaultMarkdown);
+  const cloudDrafts = useCloudDrafts(defaultMarkdown);
+  const drafts = user ? cloudDrafts : localDrafts;
+  const draftsLoaded = !user || cloudDrafts.loaded;
   const customTemplates = useCustomTemplates();
   const isMobile = useIsMobile();
   const [showDraftList, setShowDraftList] = useState(false);
@@ -172,13 +187,6 @@ const Index = () => {
   const eyedropperImgRef = useRef<HTMLImageElement>(null);
   const [eyedropperImage, setEyedropperImage] = useState<string | null>(null);
   const [pickedColor, setPickedColor] = useState<string | null>(null);
-
-  // Redirect to auth if not logged in
-  useEffect(() => {
-    if (!authLoading && !user) {
-      navigate("/auth", { replace: true });
-    }
-  }, [authLoading, user, navigate]);
 
   // Close draft dropdown on click outside
   useEffect(() => {
@@ -194,19 +202,20 @@ const Index = () => {
 
   // Initialize: load current draft or create one
   useEffect(() => {
-    if (!drafts.loaded) return;
+    if (!draftsLoaded) return;
     if (drafts.drafts.length === 0) {
       drafts.createDraft();
     } else if (!drafts.currentDraftId) {
       drafts.switchDraft(drafts.drafts[0].id);
     }
-  }, [drafts.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [draftsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const currentDraft = drafts.getCurrentDraft();
+  const allTemplates = [...TEMPLATES, ...customTemplates.templates];
   const history = useHistory(currentDraft?.markdown ?? defaultMarkdown);
   const markdown = history.value;
   const [template, setTemplate] = useState(() =>
-    TEMPLATES.find((t) => t.id === currentDraft?.templateId) ?? TEMPLATES[0]
+    allTemplates.find((t) => t.id === currentDraft?.templateId) ?? TEMPLATES[0]
   );
   const [ratio, setRatio] = useState(() =>
     ASPECT_RATIOS.find((r) => r.id === currentDraft?.ratioId) ?? ASPECT_RATIOS[0]
@@ -223,29 +232,40 @@ const Index = () => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // When switching drafts, reload state
-  const prevDraftIdRef = useRef(drafts.currentDraftId);
+  const [editorDraftId, setEditorDraftId] = useState(drafts.currentDraftId);
   useEffect(() => {
-    if (drafts.currentDraftId && drafts.currentDraftId !== prevDraftIdRef.current) {
+    if (drafts.currentDraftId && drafts.currentDraftId !== editorDraftId) {
       const d = drafts.getCurrentDraft();
       if (d) {
         history.reset(d.markdown);
-        setTemplate(TEMPLATES.find((t) => t.id === d.templateId) ?? TEMPLATES[0]);
+        setTemplate(allTemplates.find((t) => t.id === d.templateId) ?? TEMPLATES[0]);
         setRatio(ASPECT_RATIOS.find((r) => r.id === d.ratioId) ?? ASPECT_RATIOS[0]);
         setFontSize(d.fontSize);
         setDirectHtml(null);
       }
     }
-    prevDraftIdRef.current = drafts.currentDraftId;
+    setEditorDraftId(drafts.currentDraftId);
   }, [drafts.currentDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-save draft on changes (debounced)
   useEffect(() => {
-    if (!drafts.currentDraftId) return;
+    if (!editorDraftId || editorDraftId !== drafts.currentDraftId || !currentDraft) return;
+    if (
+      currentDraft.markdown === markdown &&
+      currentDraft.templateId === template.id &&
+      currentDraft.ratioId === ratio.id &&
+      currentDraft.fontSize === fontSize
+    ) return;
+
+    if (!user) {
+      drafts.updateDraft(markdown, template.id, ratio.id, fontSize);
+      return;
+    }
+
     const timer = setTimeout(() => {
       drafts.updateDraft(markdown, template.id, ratio.id, fontSize);
     }, 500);
     return () => clearTimeout(timer);
-  }, [markdown, template.id, ratio.id, fontSize, drafts.currentDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentDraft, drafts.currentDraftId, drafts.updateDraft, editorDraftId, markdown, template.id, ratio.id, fontSize, user]);
 
   const syncTextareaHeight = useCallback(() => {
     const el = textareaRef.current;
@@ -494,14 +514,6 @@ const Index = () => {
     ctx.drawImage(img, 0, 0);
   }, []);
 
-  if (authLoading || !user) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-muted-foreground text-sm">加载中...</div>
-      </div>
-    );
-  }
-
   const renderedHtml = directHtml ?? getHtml();
 
   const settingsContent = (
@@ -515,7 +527,7 @@ const Index = () => {
               setFontSize((t as CustomTemplate).defaultFontSize);
             }
           }}
-          allTemplates={[...TEMPLATES, ...customTemplates.templates]}
+          allTemplates={allTemplates}
           onCreateNew={() => { setEditingTemplate(null); setShowTemplateEditor(true); }}
           onEdit={(t) => { setEditingTemplate(t); setShowTemplateEditor(true); }}
           onDelete={(id) => {
@@ -941,13 +953,25 @@ const Index = () => {
             <Download className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">{exporting ? "导出中..." : "导出图片"}</span>
           </button>
-          <button
-            onClick={signOut}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
-            title="退出登录"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+          {user ? (
+            <button
+              onClick={signOut}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+              aria-label="退出登录"
+              title="退出登录"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          ) : (
+            <Link
+              to="/auth"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+              aria-label="登录 · 当前草稿保存在此浏览器"
+              title="登录 · 当前草稿保存在此浏览器"
+            >
+              <LogIn className="w-4 h-4" />
+            </Link>
+          )}
         </div>
       </header>
 

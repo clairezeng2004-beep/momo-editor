@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
 import momoLogo from "@/assets/momo-logo.jpg";
@@ -48,11 +47,15 @@ const Auth = () => {
 
   const handleOAuthLogin = async (provider: "google" | "apple") => {
     setError("");
-    const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: window.location.origin,
-    });
-    if (result.error) {
-      setError(result.error.message || `${provider} 登录失败`);
+    setMessage("");
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: window.location.origin },
+      });
+      if (error) throw error;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `${provider} 登录失败`);
     }
   };
 
@@ -128,6 +131,10 @@ const Auth = () => {
             {loading ? "处理中..." : isLogin ? "登录" : "注册"}
           </button>
         </form>
+
+        <Link to="/" className="block text-center text-sm font-medium hover:underline">
+          返回编辑器（草稿保存在此浏览器）
+        </Link>
 
         <p className="text-center text-sm text-muted-foreground">
           {isLogin ? "还没有账号？" : "已有账号？"}
