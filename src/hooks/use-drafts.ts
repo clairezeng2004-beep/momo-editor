@@ -35,7 +35,8 @@ export function useDrafts(defaultMarkdown: string) {
   const [drafts, setDrafts] = useState<Draft[]>(loadDrafts);
   const [currentDraftId, setCurrentDraftId] = useState<string | null>(() => {
     try {
-      return localStorage.getItem(CURRENT_DRAFT_KEY);
+      const savedId = localStorage.getItem(CURRENT_DRAFT_KEY);
+      return drafts.find((draft) => draft.id === savedId)?.id ?? drafts[0]?.id ?? null;
     } catch {
       return null;
     }
@@ -94,12 +95,13 @@ export function useDrafts(defaultMarkdown: string) {
 
   const deleteDraft = useCallback(
     (id: string) => {
-      setDrafts((prev) => prev.filter((d) => d.id !== id));
+      const remaining = drafts.filter((draft) => draft.id !== id);
+      setDrafts(remaining);
       if (currentDraftId === id) {
-        setCurrentDraftId(null);
+        setCurrentDraftId(remaining[0]?.id ?? null);
       }
     },
-    [currentDraftId]
+    [currentDraftId, drafts]
   );
 
   const switchDraft = useCallback((id: string) => {
