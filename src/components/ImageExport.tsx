@@ -41,6 +41,45 @@ const folderWindow = window as Window & {
   showDirectoryPicker?: (options: { mode: "readwrite" }) => Promise<FileSystemDirectoryHandle>;
 };
 
+function preserveListLines(source: HTMLElement, target: HTMLElement) {
+  const textNode = source.firstChild;
+  if (source.childNodes.length !== 1 || !(textNode instanceof Text)) return;
+
+  const range = document.createRange();
+  range.selectNodeContents(textNode);
+  if (range.getClientRects().length < 2) return;
+
+  const lines: string[] = [];
+  let offset = 0;
+  let lineStart = 0;
+  let lineTop: number | undefined;
+  for (const character of textNode.data) {
+    range.setStart(textNode, offset);
+    const start = offset;
+    offset += character.length;
+    range.setEnd(textNode, offset);
+    const rect = range.getBoundingClientRect();
+    if (rect.width === 0 || !character.trim()) continue;
+    if (lineTop !== undefined && Math.abs(rect.top - lineTop) > 1) {
+      lines.push(textNode.data.slice(lineStart, start).trim());
+      lineStart = start;
+    }
+    lineTop = rect.top;
+  }
+  lines.push(textNode.data.slice(lineStart).trim());
+  if (lines.length < 2) return;
+
+  const align = getComputedStyle(source).textAlign;
+  target.replaceChildren(...lines.map((text, index) => {
+    const line = document.createElement("span");
+    line.textContent = text;
+    line.style.display = "block";
+    line.style.whiteSpace = "nowrap";
+    if (align === "justify" && index < lines.length - 1) line.style.textAlignLast = "justify";
+    return line;
+  }));
+}
+
 async function renderCardPng(card: HTMLElement, fontEmbedCSS: string) {
   const copy = card.cloneNode(true) as HTMLElement;
   const originals = [card, ...card.querySelectorAll<HTMLElement | SVGElement>("*")];
@@ -53,6 +92,16 @@ async function renderCardPng(card: HTMLElement, fontEmbedCSS: string) {
     target.style.setProperty("font-size", getComputedStyle(element).fontSize);
     if (element instanceof HTMLCanvasElement && target instanceof HTMLCanvasElement) {
       target.getContext("2d")?.drawImage(element, 0, 0);
+    }
+  });
+
+  // Lock the visible plain-text list rows before the SVG renderer can rewrap them.
+  const cardBounds = card.getBoundingClientRect();
+  originals.forEach((element, index) => {
+    if (!(element instanceof HTMLElement) || !element.matches(".markdown-body li, .markdown-body li > p")) return;
+    const bounds = element.getBoundingClientRect();
+    if (bounds.bottom > cardBounds.top && bounds.top < cardBounds.bottom) {
+      preserveListLines(element, copies[index] as HTMLElement);
     }
   });
 
