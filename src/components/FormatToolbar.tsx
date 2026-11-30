@@ -8,6 +8,7 @@ interface FormatToolbarProps {
   textareaRef: React.RefObject<HTMLTextAreaElement>;
   markdown: string;
   onChange: (value: string) => void;
+  onBold: () => void;
 }
 
 const wrapSelection = (
@@ -53,7 +54,7 @@ function saveOrder(colors: ColorItem[]) {
   localStorage.setItem(TOOLBAR_ORDER_KEY, JSON.stringify(colors.map((c) => c.color)));
 }
 
-const FormatToolbar = ({ textareaRef, markdown, onChange }: FormatToolbarProps) => {
+const FormatToolbar = ({ textareaRef, markdown, onChange, onBold }: FormatToolbarProps) => {
   const [textColors, setTextColors] = useState<ColorItem[]>(() =>
     loadOrder(getSelectedColors())
   );
@@ -68,11 +69,6 @@ const FormatToolbar = ({ textareaRef, markdown, onChange }: FormatToolbarProps) 
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, []);
-
-  const handleBold = () => {
-    if (!textareaRef.current) return;
-    wrapSelection(textareaRef.current, markdown, "**", "**", onChange);
-  };
 
   const handleColor = (color: string) => {
     if (isDragging.current) return;
@@ -159,7 +155,8 @@ const FormatToolbar = ({ textareaRef, markdown, onChange }: FormatToolbarProps) 
   return (
     <div className="flex items-center gap-1.5 flex-wrap" onTouchMove={handleTouchMove}>
       <button
-        onClick={handleBold}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onBold}
         className="w-8 h-8 rounded-md flex items-center justify-center bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-colors"
         title="加粗"
       >
