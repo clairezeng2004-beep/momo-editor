@@ -1,16 +1,16 @@
 import { useRef, useState, useCallback, useEffect, useLayoutEffect } from "react";
 import momoLogo from "@/assets/momo-logo.jpg";
-import { toPng } from "html-to-image";
 import { marked, type Token, type Tokens } from "marked";
 import { TEMPLATES, ASPECT_RATIOS } from "@/lib/templates";
 import { COLOR_PALETTE } from "@/lib/colors";
 import type { TemplateStyle, AspectRatio } from "@/lib/templates";
-import { Download, Type, Ratio, Eye, Edit3, Undo2, Redo2, Plus, FileText, Trash2, ChevronDown, Palette, Pencil, ChevronRight, Menu, LogIn, LogOut, Upload, Pipette } from "lucide-react";
+import { Type, Ratio, Eye, Edit3, Undo2, Redo2, Plus, FileText, Trash2, ChevronDown, Palette, Pencil, ChevronRight, Menu, LogIn, LogOut, Upload, Pipette } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
 import FormatToolbar from "@/components/FormatToolbar";
 import FloatingToolbar from "@/components/FloatingToolbar";
+import ImageExport from "@/components/ImageExport";
 import PaginatedPreview from "@/components/PaginatedPreview";
 import TemplateEditor from "@/components/TemplateEditor";
 import { getDefaultMarkdown } from "@/components/DefaultMarkdownEditor";
@@ -245,12 +245,12 @@ const Editor = () => {
   const [fontSize, setFontSize] = useState(currentDraft?.fontSize ?? 15);
   const [textAlign] = useState<"justify" | "left" | "center">("justify");
   const [showEditor, setShowEditor] = useState(true);
-  const [exporting, setExporting] = useState(false);
   const [directHtml, setDirectHtml] = useState<string | null>(null);
   const [footerEnabled, setFooterEnabled] = useState(true);
   const [footerText, setFooterText] = useState("页脚可以在这里编辑或删除");
   const [footerColor, setFooterColor] = useState("#C8A951");
   const contentRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP_MEDIA_QUERY).matches);
 
@@ -511,36 +511,6 @@ const Editor = () => {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [history, handleContentChange]);
-
-  const handleExport = async () => {
-    // Export all page cards
-    const pageElements = document.querySelectorAll('[data-page-index]');
-    if (pageElements.length === 0) return;
-    setExporting(true);
-    try {
-      const scale = 3;
-      for (let i = 0; i < pageElements.length; i++) {
-        const el = pageElements[i] as HTMLElement;
-        // Warmup pass to ensure fonts/images are loaded
-        await toPng(el, { pixelRatio: 1, cacheBust: true });
-        await new Promise(r => setTimeout(r, 100));
-        const dataUrl = await toPng(el, {
-          pixelRatio: scale,
-          cacheBust: true,
-        });
-        const link = document.createElement("a");
-        link.download = `xiaohongshu-${Date.now()}-${i + 1}.png`;
-        link.href = dataUrl;
-        link.click();
-        // Small delay between downloads
-        if (pageElements.length > 1) await new Promise(r => setTimeout(r, 500));
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setExporting(false);
-    }
-  };
 
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({ editor: false, style: true, ratio: true, font: true });
   const toggleSection = (key: string) => setCollapsedSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -875,7 +845,7 @@ const Editor = () => {
   const mobileScale = isMobile ? Math.min(1, (window.innerWidth - 48) / CARD_WIDTH) : 1;
 
   const previewContent = (
-    <div className="h-full overflow-y-auto overscroll-contain flex flex-col items-center bg-background/80 relative">
+    <div ref={previewRef} className="h-full overflow-y-auto overscroll-contain flex flex-col items-center bg-background/80 relative">
       {/* Fixed toolbar above preview - stays at top of scroll container */}
       <div className="sticky top-0 z-10 w-full bg-background/95 backdrop-blur-sm py-2 px-4 lg:px-10 flex justify-center">
         <div className="w-full max-w-lg">
@@ -1020,14 +990,7 @@ const Editor = () => {
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            onClick={handleExport}
-            disabled={exporting}
-            className="flex items-center gap-2 bg-foreground/90 text-background px-3 sm:px-4 py-2 rounded-xl text-[13px] font-medium hover:bg-foreground transition-colors disabled:opacity-50"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{exporting ? "导出中..." : "导出图片"}</span>
-          </button>
+          <ImageExport previewRef={previewRef} />
           {user ? (
             <button
               onClick={signOut}
