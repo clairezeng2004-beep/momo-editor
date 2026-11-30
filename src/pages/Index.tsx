@@ -330,9 +330,12 @@ const Editor = () => {
   }, []);
 
   const getHtml = useCallback(() => {
+    if (template.id === "apple-notes") {
+      return marked.parse(markdown, { async: false, breaks: true }) as string;
+    }
     const processed = preprocessMarkdown(markdown);
     return marked.parse(processed, { async: false }) as string;
-  }, [markdown, preprocessMarkdown]);
+  }, [markdown, preprocessMarkdown, template.id]);
 
   // When markdown changes from textarea, reset directHtml
   const handleMarkdownChange = useCallback(
