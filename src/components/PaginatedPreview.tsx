@@ -24,7 +24,8 @@ interface PaginationState {
 }
 
 const FOOTER_HEIGHT = 28;
-const LINE_HEIGHT_RATIO = 2;
+const DEFAULT_LINE_HEIGHT = 2;
+const APPLE_NOTES_LINE_HEIGHT = 1.4;
 const PAGE_EPSILON = 1;
 const CLIP_SAFETY_MARGIN = 2;
 const HORIZONTAL_SAFE_GUTTER = 4;
@@ -81,10 +82,11 @@ const getContentRects = (container: HTMLDivElement) => {
       return lines;
     }
 
-    const overlapsVertically = rect.top <= last.bottom - PAGE_EPSILON;
+    const overlap = Math.min(rect.bottom, last.bottom) - rect.top;
+    const substantiallyOverlaps = overlap >= Math.min(rect.bottom - rect.top, last.bottom - last.top) / 2;
     const isNearSameLine = Math.abs(rect.top - last.top) <= 6;
 
-    if (overlapsVertically || isNearSameLine) {
+    if (substantiallyOverlaps || isNearSameLine) {
       last.top = Math.min(last.top, rect.top);
       last.bottom = Math.max(last.bottom, rect.bottom);
     } else {
@@ -118,17 +120,23 @@ const PaginatedPreview = ({
   const [pagination, setPagination] = useState<PaginationState>({ offsets: [0], heights: [1] });
   const isEditingRef = useRef(false);
 
-  const lineHeight = fontSize * LINE_HEIGHT_RATIO;
-  const padding = { x: fontSize * 1.6, y: fontSize * 1.8 };
-  const footerH = footerEnabled ? FOOTER_HEIGHT : 0;
-  const rawContentHeight = cardHeight - padding.y * 2 - footerH;
+  const isAppleNotes = templateClassName === "template-apple-notes";
+  const lineHeightRatio = isAppleNotes ? APPLE_NOTES_LINE_HEIGHT : DEFAULT_LINE_HEIGHT;
+  const lineHeight = fontSize * lineHeightRatio;
+  const padding = isAppleNotes
+    ? { x: fontSize * 1.35, top: fontSize * 1.45, bottom: fontSize }
+    : { x: fontSize * 1.6, top: fontSize * 1.8, bottom: fontSize * 1.8 };
+  const cardPadding = `${padding.top}px ${padding.x}px ${padding.bottom}px`;
+  const footerHeight = footerEnabled ? (isAppleNotes ? 22 : FOOTER_HEIGHT) : 0;
+  const verticalPadding = padding.top + padding.bottom;
+  const rawContentHeight = cardHeight - verticalPadding - footerHeight;
   const contentAreaHeight = Math.max(lineHeight, Math.floor(rawContentHeight));
   const contentTextStyle: React.CSSProperties = {
     width: "100%",
     maxWidth: "100%",
     paddingRight: `${HORIZONTAL_SAFE_GUTTER}px`,
     fontSize: `${fontSize}px`,
-    lineHeight: `${LINE_HEIGHT_RATIO}`,
+    lineHeight: lineHeightRatio,
     textAlign: textAlign as React.CSSProperties["textAlign"],
     fontFamily: '"Noto Sans SC", system-ui, -apple-system, sans-serif',
     whiteSpace: "normal",
@@ -248,7 +256,7 @@ const PaginatedPreview = ({
   useEffect(() => {
     const timer = setTimeout(paginate, 50);
     return () => clearTimeout(timer);
-  }, [html, paginate, fontSize, cardWidth, cardHeight, footerEnabled, disablePagination]);
+  }, [html, paginate, fontSize, cardWidth, cardHeight, footerEnabled, disablePagination, templateClassName]);
 
   useEffect(() => {
     if (editableRef.current && contentRef) {
@@ -292,11 +300,11 @@ const PaginatedPreview = ({
           left: -99999,
           visibility: "hidden",
           width: cardWidth,
-          padding: `${padding.y}px ${padding.x}px`,
+          padding: cardPadding,
           boxSizing: "border-box",
           fontFamily: '"Noto Sans SC", system-ui, -apple-system, sans-serif',
           fontSize: `${fontSize}px`,
-          lineHeight: `${LINE_HEIGHT_RATIO}`,
+          lineHeight: lineHeightRatio,
           textAlign: textAlign as React.CSSProperties["textAlign"],
           pointerEvents: "none",
           background: templateBackground,
@@ -321,7 +329,7 @@ const PaginatedPreview = ({
           const sliceHeight = Math.min(contentAreaHeight, nextOffset - pageOffset);
           const renderedContentHeight = disablePagination ? pageHeight : Math.max(lineHeight, sliceHeight);
           const renderedCardHeight = disablePagination
-            ? pageHeight + padding.y * 2 + footerH
+            ? pageHeight + verticalPadding + footerHeight
             : cardHeight;
 
           return (
@@ -342,8 +350,8 @@ const PaginatedPreview = ({
                   height: renderedCardHeight,
                   fontFamily: '"Noto Sans SC", system-ui, -apple-system, sans-serif',
                   fontSize: `${fontSize}px`,
-                  lineHeight: `${LINE_HEIGHT_RATIO}`,
-                  padding: `${padding.y}px ${padding.x}px`,
+                  lineHeight: lineHeightRatio,
+                  padding: cardPadding,
                   borderRadius: 0,
                   boxSizing: "border-box",
                   textAlign: textAlign as React.CSSProperties["textAlign"],
@@ -413,7 +421,7 @@ const PaginatedPreview = ({
                 {footerEnabled && (
                   <div
                     style={{
-                      height: FOOTER_HEIGHT,
+                      height: footerHeight,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
