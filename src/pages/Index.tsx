@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback, useEffect, useLayoutEffect } from "react";
+import { useRef, useState, useCallback, useEffect, useLayoutEffect, useMemo } from "react";
 import momoLogo from "@/assets/momo-logo.jpg";
 import { marked, type Token, type Tokens } from "marked";
 import { TEMPLATES, ASPECT_RATIOS } from "@/lib/templates";
@@ -8,6 +8,7 @@ import { Type, Ratio, Eye, Edit3, Undo2, Redo2, Plus, FileText, Trash2, ChevronD
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
+import { toast } from "sonner";
 import FormatToolbar from "@/components/FormatToolbar";
 import FloatingToolbar from "@/components/FloatingToolbar";
 import ImageExport from "@/components/ImageExport";
@@ -32,6 +33,44 @@ import {
 
 const CARD_WIDTH = 420;
 const DESKTOP_MEDIA_QUERY = "(min-width: 1024px)";
+const DRAFT_FOOTER_PREFIX = "momo-draft-footer:";
+const DEFAULT_FOOTER = { enabled: true, text: "页脚可以在这里编辑或删除", color: "#C8A951" };
+type DraftFooter = typeof DEFAULT_FOOTER;
+
+function loadDraftFooter(draftId: string | undefined): DraftFooter {
+  if (!draftId) return DEFAULT_FOOTER;
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRAFT_FOOTER_PREFIX + draftId) ?? "null") as Partial<DraftFooter> | null;
+    return {
+      enabled: typeof saved?.enabled === "boolean" ? saved.enabled : DEFAULT_FOOTER.enabled,
+      text: typeof saved?.text === "string" ? saved.text : DEFAULT_FOOTER.text,
+      color: typeof saved?.color === "string" ? saved.color : DEFAULT_FOOTER.color,
+    };
+  } catch {
+    return DEFAULT_FOOTER;
+  }
+}
+
+function useDraftFooter(draftId: string | undefined) {
+  const savedFooter = useMemo(() => loadDraftFooter(draftId), [draftId]);
+  const [override, setOverride] = useState<{ draftId: string; footer: DraftFooter }>();
+  const footer = override && override.draftId === draftId ? override.footer : savedFooter;
+
+  const updateFooter = (changes: Partial<DraftFooter>) => {
+    if (!draftId) return;
+
+    const next = { ...footer, ...changes };
+    setOverride({ draftId, footer: next });
+    try {
+      localStorage.setItem(DRAFT_FOOTER_PREFIX + draftId, JSON.stringify(next));
+    } catch {
+      toast.error("浏览器无法保存本次页脚设置。");
+    }
+  };
+
+  return { footer, updateFooter };
+}
 
 function restorePunctuationBold(token: Token) {
   if (token.type !== "text" || token.tokens || token.escaped) return;
@@ -246,9 +285,7 @@ const Editor = () => {
   const [textAlign] = useState<"justify" | "left" | "center">("justify");
   const [showEditor, setShowEditor] = useState(true);
   const [directHtml, setDirectHtml] = useState<string | null>(null);
-  const [footerEnabled, setFooterEnabled] = useState(true);
-  const [footerText, setFooterText] = useState("页脚可以在这里编辑或删除");
-  const [footerColor, setFooterColor] = useState("#C8A951");
+  const { footer, updateFooter } = useDraftFooter(currentDraft?.id);
   const contentRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -600,32 +637,33 @@ const Editor = () => {
           <label className="flex items-center gap-2 text-[13px] text-foreground cursor-pointer">
             <input
               type="checkbox"
-              checked={footerEnabled}
-              onChange={(e) => setFooterEnabled(e.target.checked)}
+              checked={footer.enabled}
+              disabled={!currentDraft}
+              onChange={(e) => updateFooter({ enabled: e.target.checked })}
               className="accent-foreground"
             />
             显示页脚
           </label>
-          {footerEnabled && (
+          {footer.enabled && currentDraft && (
             <>
               <input
                 type="text"
-                value={footerText}
-                onChange={(e) => setFooterText(e.target.value)}
+                value={footer.text}
+                onChange={(e) => updateFooter({ text: e.target.value })}
                 className="w-full bg-background border border-border/60 rounded-lg px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-foreground/20"
                 placeholder="页脚文本"
               />
               <div className="flex items-center gap-2">
                 <input
                   type="color"
-                  value={footerColor}
-                  onChange={(e) => setFooterColor(e.target.value)}
+                  value={footer.color}
+                  onChange={(e) => updateFooter({ color: e.target.value })}
                   className="w-7 h-7 rounded border border-border/60 cursor-pointer bg-transparent p-0"
                 />
                 <input
                   type="text"
-                  value={footerColor}
-                  onChange={(e) => setFooterColor(e.target.value)}
+                  value={footer.color}
+                  onChange={(e) => updateFooter({ color: e.target.value })}
                   className="flex-1 bg-background border border-border/60 rounded-lg px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-foreground/20"
                 />
               </div>
@@ -874,9 +912,9 @@ const Editor = () => {
           contentRef={contentRef}
           directHtml={directHtml}
           markdown={markdown}
-          footerEnabled={footerEnabled}
-          footerText={footerText}
-          footerColor={footerColor}
+          footerEnabled={footer.enabled}
+          footerText={footer.text}
+          footerColor={footer.color}
           disablePagination={isLongRatio}
         />
       </div>
