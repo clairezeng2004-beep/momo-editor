@@ -1,5 +1,5 @@
 import { useState, type RefObject } from "react";
-import { toBlob, toPng } from "html-to-image";
+import { getFontEmbedCSS, toBlob } from "html-to-image";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -46,7 +46,8 @@ export default function ImageExport({ previewRef }: { previewRef: RefObject<HTML
   const [scope, setScope] = useState<ExportScope>("all");
   const [range, setRange] = useState("");
   const [error, setError] = useState("");
-  const [exporting, setExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState("");
+  const exporting = exportStatus !== "";
   const supportsFolders = typeof folderWindow.showDirectoryPicker === "function";
 
   const changeOpen = (open: boolean) => {
@@ -79,7 +80,7 @@ export default function ImageExport({ previewRef }: { previewRef: RefObject<HTML
     }
 
     setError("");
-    setExporting(true);
+    setExportStatus(destination === "folder" ? "请在浏览器中选择保存位置…" : "正在准备图片和字体…");
     let completed = 0;
     let directory: FileSystemDirectoryHandle | undefined;
     const name = `Momo-${new Date().toISOString().replace(/[:.]/g, "-")}`;
@@ -91,12 +92,14 @@ export default function ImageExport({ previewRef }: { previewRef: RefObject<HTML
         directory = await parent.getDirectoryHandle(name, { create: true });
       }
 
+      setExportStatus("正在准备图片和字体…");
       await document.fonts.ready;
+      // Every card renders the same draft and styles, so the embedded fonts can be reused.
+      const fontEmbedCSS = await getFontEmbedCSS(cards[pages[0] - 1]);
       for (const page of pages) {
+        setExportStatus(`正在导出第 ${completed + 1} / ${pages.length} 张（原第 ${page} 页）…`);
         const card = cards[page - 1];
-        // A warm-up capture allows fonts and images to settle in the cloned card.
-        await toPng(card, { pixelRatio: 1, cacheBust: true });
-        const blob = await toBlob(card, { pixelRatio: 3, cacheBust: true });
+        const blob = await toBlob(card, { pixelRatio: 3, cacheBust: true, fontEmbedCSS });
         if (!blob) throw new Error("Could not render PNG");
 
         const pageName = String(page).padStart(String(selection.total).length, "0");
@@ -128,7 +131,7 @@ export default function ImageExport({ previewRef }: { previewRef: RefObject<HTML
       console.error(err);
       setError(completed > 0 ? `导出中断，已处理前 ${completed} 张。` : "导出失败，请重试或选择其他保存方式。");
     } finally {
-      setExporting(false);
+      setExportStatus("");
     }
   };
 
@@ -163,7 +166,7 @@ export default function ImageExport({ previewRef }: { previewRef: RefObject<HTML
         </fieldset>
         {!supportsFolders && <p className="text-xs text-muted-foreground">此浏览器可下载 PNG，暂不支持选择保存文件夹。</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {exporting && <p role="status" className="text-sm text-muted-foreground">正在导出图片…</p>}
+        {exporting && <p role="status" className="text-sm text-muted-foreground">{exportStatus}</p>}
         <DialogFooter className="gap-2 sm:gap-0">
           <button type="button" disabled={exporting} onClick={() => void exportImages("download")} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary disabled:opacity-50">下载 PNG</button>
           {supportsFolders && (
