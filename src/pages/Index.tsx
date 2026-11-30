@@ -1,7 +1,7 @@
 import { useRef, useState, useCallback, useEffect, useLayoutEffect } from "react";
 import momoLogo from "@/assets/momo-logo.jpg";
 import { toPng } from "html-to-image";
-import { marked } from "marked";
+import { marked, type Token, type Tokens } from "marked";
 import { TEMPLATES, ASPECT_RATIOS } from "@/lib/templates";
 import { COLOR_PALETTE } from "@/lib/colors";
 import type { TemplateStyle, AspectRatio } from "@/lib/templates";
@@ -31,6 +31,27 @@ import {
 } from "@/components/ui/sheet";
 
 const CARD_WIDTH = 420;
+
+function restorePunctuationBold(token: Token) {
+  if (token.type !== "text" || token.tokens || token.escaped) return;
+
+  // Marked leaves invalid delimiter pairs as plain text. Recover punctuation at
+  // the edges of an intended bold phrase without touching code or escaped stars.
+  const parts = token.text.split(/(?<!\*)\*\*(?!\*)([^*\r\n]+?)\*\*(?!\*)/u);
+  const isPunctuationPhrase = (part: string, index: number) =>
+    index % 2 === 1 && /(^\p{P}|\p{P}$)/u.test(part.trim());
+  if (!parts.some(isPunctuationPhrase)) return;
+
+  const toText = (text: string): Tokens.Text => ({ type: "text", raw: text, text });
+  token.tokens = parts.flatMap((part, index): Token[] => {
+    if (index % 2 === 0) return [toText(part)];
+    if (!isPunctuationPhrase(part, index)) return [toText(`**${part}**`)];
+
+    const text = part.trim();
+    const strong: Tokens.Strong = { type: "strong", raw: `**${part}**`, text, tokens: [toText(text)] };
+    return [toText(part.slice(0, part.length - part.trimStart().length)), strong, toText(part.slice(part.trimEnd().length))];
+  });
+}
 
 // Extracted outside Index to prevent remount on every render
 const CollapsibleSection = ({
@@ -332,10 +353,10 @@ const Editor = () => {
 
   const getHtml = useCallback(() => {
     if (useNotesLayout) {
-      return marked.parse(markdown, { async: false, breaks: true }) as string;
+      return marked.parse(markdown, { async: false, breaks: true, walkTokens: restorePunctuationBold }) as string;
     }
     const processed = preprocessMarkdown(markdown);
-    return marked.parse(processed, { async: false }) as string;
+    return marked.parse(processed, { async: false, walkTokens: restorePunctuationBold }) as string;
   }, [markdown, preprocessMarkdown, useNotesLayout]);
 
   // When markdown changes from textarea, reset directHtml
@@ -346,6 +367,58 @@ const Editor = () => {
     },
     [history]
   );
+
+  const toggleMarkdownBold = useCallback(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    const { value, selectionStart, selectionEnd } = textarea;
+    const selected = value.slice(selectionStart, selectionEnd);
+    const start = selectionStart + selected.length - selected.trimStart().length;
+    const end = selectionEnd - selected.length + selected.trimEnd().length;
+    if (selectionStart !== selectionEnd && start >= end) return;
+
+    const before = value.slice(0, start);
+    const after = value.slice(end);
+    const text = value.slice(start, end);
+    const tags = ["<strong>", "</strong>"];
+    const opening = before.match(/(?:<strong>|\*\*)[ \t]*$/)?.[0];
+    const closing = after.match(/^[ \t]*(?:<\/strong>|\*\*)/)?.[0];
+    const hasSurroundingMarkers = opening && closing && !text.includes("\n") &&
+      (opening.startsWith("**") === closing.endsWith("**"));
+
+    let newValue: string;
+    let nextStart = start;
+    let nextEnd: number;
+    if (hasSurroundingMarkers) {
+      const leadingSpace = opening.slice(opening.trimEnd().length);
+      const trailingSpace = closing.slice(0, closing.length - closing.trimStart().length);
+      nextStart = start - opening.length + leadingSpace.length;
+      nextEnd = nextStart + text.length;
+      newValue = before.slice(0, -opening.length) + leadingSpace + text + trailingSpace + after.slice(closing.length);
+    } else {
+      const [opening, closing] = tags;
+      const formatted = text.length === 0 ? opening + closing : text.split("\n").map((line, index) => {
+        const startsAtLineBoundary = index > 0 || start === 0 || before.endsWith("\n");
+        const blockPrefix = startsAtLineBoundary
+          ? line.match(/^(?:[ \t]*(?:#{1,6}|[-+*]|\d+[.)]|>)[ \t]+)+/)?.[0] ?? ""
+          : "";
+        return blockPrefix + line.slice(blockPrefix.length).replace(/\S(?:.*\S)?/u, (part) => opening + part + closing);
+      }).join("\n");
+      nextEnd = start + formatted.length;
+      if (formatted === opening + closing || (formatted.startsWith(opening) && formatted.endsWith(closing) && !text.includes("\n"))) {
+        nextStart += opening.length;
+        nextEnd -= closing.length;
+      }
+      newValue = before + formatted + after;
+    }
+
+    handleMarkdownChange(newValue);
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(nextStart, nextEnd);
+    });
+  }, [handleMarkdownChange]);
 
   // Convert HTML back to simple markdown
   const htmlToMarkdown = useCallback((html: string): string => {
@@ -366,7 +439,13 @@ const Editor = () => {
         case "H3": return `### ${inner}`;
         case "H4": return `#### ${inner}`;
         case "BLOCKQUOTE": return `> ${inner}`;
-        case "STRONG": case "B": return `**${inner}**`;
+        case "STRONG": case "B": return `<strong>${inner}</strong>`;
+        case "SPAN": {
+          const { color, fontWeight } = el.style;
+          const isBold = fontWeight === "bold" || fontWeight === "bolder" || Number(fontWeight) >= 600;
+          const styled = color ? `<span style="color:${color.replace(/"/g, "&quot;")}">${inner}</span>` : inner;
+          return isBold ? `<strong>${styled}</strong>` : styled;
+        }
         case "EM": case "I": return `*${inner}*`;
         case "BR": return "\n";
         case "P": case "DIV": return inner;
@@ -423,25 +502,15 @@ const Editor = () => {
           handleContentChange();
           return;
         }
-        // If focus is in textarea, wrap selection with **
+        // Use the same action as the Markdown toolbar.
         if (ta && document.activeElement === ta) {
-          const start = ta.selectionStart;
-          const end = ta.selectionEnd;
-          if (start !== end) {
-            const selected = markdown.slice(start, end);
-            const newText = markdown.slice(0, start) + "**" + selected + "**" + markdown.slice(end);
-            handleMarkdownChange(newText);
-            requestAnimationFrame(() => {
-              ta.focus();
-              ta.setSelectionRange(start + 2, end + 2);
-            });
-          }
+          toggleMarkdownBold();
         }
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [history, markdown, handleMarkdownChange, handleContentChange]);
+  }, [history, toggleMarkdownBold, handleContentChange]);
 
   const handleExport = async () => {
     // Export all page cards
@@ -624,6 +693,7 @@ const Editor = () => {
             textareaRef={textareaRef}
             markdown={markdown}
             onChange={handleMarkdownChange}
+            onBold={toggleMarkdownBold}
           />
           <div className="mt-3">
           <textarea
