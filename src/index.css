@@ -115,7 +115,11 @@
   margin: 0 0 0.72em;
 }
 
-.notes-card-layout .markdown-body p:has(+ :is(ul, ol)) {
+.notes-card-layout .markdown-body p:has(+ ul) {
+  margin-bottom: 0.27em;
+}
+
+.notes-card-layout .markdown-body p:has(+ ol) {
   margin-bottom: 0.35em;
 }
 
