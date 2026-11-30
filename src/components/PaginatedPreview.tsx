@@ -25,7 +25,7 @@ interface PaginationState {
 
 const FOOTER_HEIGHT = 28;
 const DEFAULT_LINE_HEIGHT = 2;
-const APPLE_NOTES_LINE_HEIGHT = 1.4;
+const APPLE_NOTES_LINE_HEIGHT = 1.25;
 const PAGE_EPSILON = 1;
 const CLIP_SAFETY_MARGIN = 2;
 const HORIZONTAL_SAFE_GUTTER = 4;
@@ -127,9 +127,10 @@ const PaginatedPreview = ({
     ? { x: fontSize * 1.35, top: fontSize * 1.45, bottom: fontSize }
     : { x: fontSize * 1.6, top: fontSize * 1.8, bottom: fontSize * 1.8 };
   const cardPadding = `${padding.top}px ${padding.x}px ${padding.bottom}px`;
-  const footerHeight = footerEnabled ? (isAppleNotes ? 22 : FOOTER_HEIGHT) : 0;
+  const footerHeight = footerEnabled ? (isAppleNotes ? 16 : FOOTER_HEIGHT) : 0;
+  const footerGap = footerEnabled && isAppleNotes ? 4 : 0;
   const verticalPadding = padding.top + padding.bottom;
-  const rawContentHeight = cardHeight - verticalPadding - footerHeight;
+  const rawContentHeight = cardHeight - verticalPadding - footerHeight - footerGap;
   const contentAreaHeight = Math.max(lineHeight, Math.floor(rawContentHeight));
   const contentTextStyle: React.CSSProperties = {
     width: "100%",
@@ -329,7 +330,7 @@ const PaginatedPreview = ({
           const sliceHeight = Math.min(contentAreaHeight, nextOffset - pageOffset);
           const renderedContentHeight = disablePagination ? pageHeight : Math.max(lineHeight, sliceHeight);
           const renderedCardHeight = disablePagination
-            ? pageHeight + verticalPadding + footerHeight
+            ? pageHeight + verticalPadding + footerHeight + footerGap
             : cardHeight;
 
           return (
@@ -358,7 +359,8 @@ const PaginatedPreview = ({
                   overflow: "hidden",
                   display: "flex",
                   flexDirection: "column",
-                  justifyContent: "space-between",
+                  justifyContent: isAppleNotes ? "flex-start" : "space-between",
+                  rowGap: footerGap,
                   background: templateBackground,
                   wordBreak: "break-word",
                   overflowWrap: "break-word",
