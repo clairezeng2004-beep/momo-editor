@@ -115,6 +115,10 @@
   margin: 0 0 0.72em;
 }
 
+.notes-card-layout .markdown-body p:has(+ :is(ul, ol)) {
+  margin-bottom: 0.35em;
+}
+
 .notes-card-layout .markdown-body ul,
 .notes-card-layout .markdown-body ol {
   margin: 0.18em 0 0.35em;
@@ -227,8 +231,9 @@
   font-size: 1em;
 }
 
-.markdown-body strong {
-  font-weight: 700;
+.markdown-body strong,
+.markdown-body b {
+  font-weight: bolder;
   color: inherit;
 }
 
