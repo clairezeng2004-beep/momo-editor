@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/sheet";
 
 const CARD_WIDTH = 420;
+const DESKTOP_MEDIA_QUERY = "(min-width: 1024px)";
 
 function restorePunctuationBold(token: Token) {
   if (token.type !== "text" || token.tokens || token.escaped) return;
@@ -251,6 +252,15 @@ const Editor = () => {
   const [footerColor, setFooterColor] = useState("#C8A951");
   const contentRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP_MEDIA_QUERY).matches);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(DESKTOP_MEDIA_QUERY);
+    const updateLayout = () => setIsDesktop(mediaQuery.matches);
+    mediaQuery.addEventListener("change", updateLayout);
+    updateLayout();
+    return () => mediaQuery.removeEventListener("change", updateLayout);
+  }, []);
 
   // When switching drafts, reload state
   const [editorDraftId, setEditorDraftId] = useState(drafts.currentDraftId);
@@ -297,7 +307,7 @@ const Editor = () => {
 
   useLayoutEffect(() => {
     syncTextareaHeight();
-  }, [markdown, isMobile, syncTextareaHeight]);
+  }, [markdown, isMobile, isDesktop, syncTextareaHeight]);
 
   useEffect(() => {
     window.addEventListener("resize", syncTextareaHeight);
@@ -368,8 +378,7 @@ const Editor = () => {
     [history]
   );
 
-  const toggleMarkdownBold = useCallback(() => {
-    const textarea = textareaRef.current;
+  const toggleMarkdownBold = useCallback((textarea: HTMLTextAreaElement | null) => {
     if (!textarea) return;
 
     const { value, selectionStart, selectionEnd } = textarea;
@@ -491,26 +500,17 @@ const Editor = () => {
           setDirectHtml(null);
         }
       }
-      // Ctrl+B / Cmd+B for bold
-      if ((e.metaKey || e.ctrlKey) && e.key === "b") {
+      // The Markdown input handles its own shortcut. This one is for the preview.
+      const preview = contentRef.current;
+      if (!e.defaultPrevented && (e.metaKey || e.ctrlKey) && e.key === "b" && preview?.contains(document.activeElement)) {
         e.preventDefault();
-        const ta = textareaRef.current;
-        // If focus is inside the preview (contentEditable), use execCommand
-        const activeEl = document.activeElement;
-        if (activeEl && activeEl.getAttribute("contenteditable") === "true") {
-          document.execCommand("bold");
-          handleContentChange();
-          return;
-        }
-        // Use the same action as the Markdown toolbar.
-        if (ta && document.activeElement === ta) {
-          toggleMarkdownBold();
-        }
+        document.execCommand("bold");
+        handleContentChange();
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [history, toggleMarkdownBold, handleContentChange]);
+  }, [history, handleContentChange]);
 
   const handleExport = async () => {
     // Export all page cards
@@ -693,7 +693,7 @@ const Editor = () => {
             textareaRef={textareaRef}
             markdown={markdown}
             onChange={handleMarkdownChange}
-            onBold={toggleMarkdownBold}
+            onBold={() => toggleMarkdownBold(textareaRef.current)}
           />
           <div className="mt-3">
           <textarea
@@ -702,6 +702,12 @@ const Editor = () => {
             value={markdown}
             onChange={(e) => {
               handleMarkdownChange(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "b") {
+                e.preventDefault();
+                toggleMarkdownBold(e.currentTarget);
+              }
             }}
             onInput={syncTextareaHeight}
             className="w-full bg-background border border-border/60 rounded-xl p-4 text-[15px] leading-relaxed font-sans resize-none focus:outline-none focus:ring-2 focus:ring-foreground/10 focus:border-foreground/20 text-foreground placeholder:text-muted-foreground/60 transition-all overflow-hidden"
@@ -861,14 +867,8 @@ const Editor = () => {
   const sidebarContent = (
     <>
       {settingsContent}
-      {/* Editor - hidden on mobile, visible on desktop */}
-      <div className="hidden lg:block">
-        {editorContent}
-      </div>
-      {/* Desktop color picker */}
-      <div className="hidden lg:block">
-        {desktopColorPicker}
-      </div>
+      {editorContent}
+      {desktopColorPicker}
     </>
   );
 
@@ -1050,31 +1050,31 @@ const Editor = () => {
         </div>
       </header>
 
-      {/* Main - Desktop uses resizable panels */}
-      {/* Mobile layout - preview only, no sidebar */}
-      <div className="flex-1 flex flex-col lg:hidden overflow-hidden">
-        <div className="flex-1 overflow-y-auto overscroll-contain">
-          {previewContent}
-          {/* Tablet: show editor below preview */}
-          <div className="hidden md:block lg:hidden">
-            {editorContent}
+      {isDesktop ? (
+        <div className="flex-1 flex overflow-hidden">
+          <ResizablePanelGroup direction="horizontal">
+            <ResizablePanel defaultSize={30} minSize={20} maxSize={50} className="!overflow-hidden">
+              <aside className="h-full overflow-y-auto overscroll-contain bg-card/60">
+                {sidebarContent}
+              </aside>
+            </ResizablePanel>
+            <ResizableHandle withHandle />
+            <ResizablePanel defaultSize={70} className="!overflow-hidden">
+              {previewContent}
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        </div>
+      ) : (
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto overscroll-contain">
+            {previewContent}
+            {/* Tablet: show editor below preview */}
+            <div className="hidden md:block">
+              {editorContent}
+            </div>
           </div>
         </div>
-      </div>
-
-      <div className="flex-1 hidden lg:flex overflow-hidden">
-        <ResizablePanelGroup direction="horizontal">
-          <ResizablePanel defaultSize={30} minSize={20} maxSize={50} className="!overflow-hidden">
-            <aside className="h-full overflow-y-auto overscroll-contain bg-card/60">
-              {sidebarContent}
-            </aside>
-          </ResizablePanel>
-          <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={70} className="!overflow-hidden">
-            {previewContent}
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      </div>
+      )}
     </div>
   );
 };
