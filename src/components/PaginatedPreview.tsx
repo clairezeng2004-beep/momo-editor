@@ -143,7 +143,7 @@ const PaginatedPreview = ({
     textAlign: textAlign as React.CSSProperties["textAlign"],
     fontFamily: '"Noto Sans SC", system-ui, -apple-system, sans-serif',
     whiteSpace: "normal",
-    wordBreak: "break-all",
+    wordBreak: "normal",
     overflowWrap: "anywhere",
     overflowX: "hidden",
     display: "flow-root",
