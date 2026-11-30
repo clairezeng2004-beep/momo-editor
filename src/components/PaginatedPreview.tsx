@@ -25,7 +25,7 @@ interface PaginationState {
 
 const FOOTER_HEIGHT = 28;
 const DEFAULT_LINE_HEIGHT = 2;
-const APPLE_NOTES_LINE_HEIGHT = 1.5;
+const APPLE_NOTES_LINE_HEIGHT = 1.75;
 const PAGE_EPSILON = 1;
 const CLIP_SAFETY_MARGIN = 2;
 const HORIZONTAL_SAFE_GUTTER = 4;
