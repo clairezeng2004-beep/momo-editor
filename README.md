@@ -1,73 +1,24 @@
-# Welcome to your Lovable project
+# Momo Editor
 
-## Project info
+Momo Editor turns Markdown into styled image cards. The editor works without an account and saves guest drafts and custom templates in the current browser. Use the same browser and site address to reopen those drafts. Signing in switches to the cloud draft list.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+## Run locally
 
-## How can I edit this code?
-
-There are several ways of editing your application.
-
-**Use Lovable**
-
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
-
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
+Use Node.js 22 and npm.
 
 ```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+npm ci --legacy-peer-deps
 npm run dev
+npm test
+npm run build
 ```
 
-**Edit a file directly in GitHub**
+## Deploy on Vercel
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+Import this repository as a Vite project. The repository's Vercel configuration handles the build and direct links to the editor, sign-in, guide and colour playground.
 
-**Use GitHub Codespaces**
+## Cloud accounts and drafts
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+The frontend reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The repository contains the original public client configuration. Keep the original Supabase project to retain its users and cloud drafts. If moving to another Supabase project, use its URL and publishable key as Vercel environment variables, apply the migrations under `supabase/migrations`, and migrate account and draft data separately.
 
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+In Supabase Auth, set the Vercel production origin as the Site URL or add it to the allowed redirect URLs. Configure Google and Apple in Supabase Auth to enable their sign-in buttons. For each provider, use the callback URL supplied by Supabase in the provider's settings.
