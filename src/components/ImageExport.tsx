@@ -41,6 +41,39 @@ const folderWindow = window as Window & {
   showDirectoryPicker?: (options: { mode: "readwrite" }) => Promise<FileSystemDirectoryHandle>;
 };
 
+async function renderCardPng(card: HTMLElement, fontEmbedCSS: string) {
+  const copy = card.cloneNode(true) as HTMLElement;
+  const originals = [card, ...card.querySelectorAll<HTMLElement | SVGElement>("*")];
+  const copies = [copy, ...copy.querySelectorAll<HTMLElement | SVGElement>("*")];
+
+  // html-to-image rounds computed font sizes down when copying styles. Keep
+  // the preview's actual sizes so cloned list items wrap at the same positions.
+  originals.forEach((element, index) => {
+    const target = copies[index];
+    target.style.setProperty("font-size", getComputedStyle(element).fontSize);
+    if (element instanceof HTMLCanvasElement && target instanceof HTMLCanvasElement) {
+      target.getContext("2d")?.drawImage(element, 0, 0);
+    }
+  });
+
+  copy.lang = card.closest("[lang]")?.getAttribute("lang") ?? document.documentElement.lang;
+  const staging = document.createElement("div");
+  staging.style.cssText = "position:fixed;left:-100000px;top:0;pointer-events:none";
+  staging.append(copy);
+  document.body.append(staging);
+
+  try {
+    return await toBlob(copy, {
+      pixelRatio: 3,
+      cacheBust: true,
+      fontEmbedCSS,
+      includeStyleProperties: Array.from(getComputedStyle(card)).filter((property) => property !== "font-size"),
+    });
+  } finally {
+    staging.remove();
+  }
+}
+
 export default function ImageExport({ previewRef }: { previewRef: RefObject<HTMLDivElement> }) {
   const [selection, setSelection] = useState<{ current: number; total: number } | null>(null);
   const [scope, setScope] = useState<ExportScope>("all");
@@ -99,7 +132,7 @@ export default function ImageExport({ previewRef }: { previewRef: RefObject<HTML
       for (const page of pages) {
         setExportStatus(`正在导出第 ${completed + 1} / ${pages.length} 张（原第 ${page} 页）…`);
         const card = cards[page - 1];
-        const blob = await toBlob(card, { pixelRatio: 3, cacheBust: true, fontEmbedCSS });
+        const blob = await renderCardPng(card, fontEmbedCSS);
         if (!blob) throw new Error("Could not render PNG");
 
         const pageName = String(page).padStart(String(selection.total).length, "0");
