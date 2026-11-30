@@ -95,15 +95,11 @@
   color: #555555;
 }
 
-.template-apple-notes .markdown-body {
-  line-height: 2.05;
-}
-
 .template-apple-notes .markdown-body h1 {
   font-size: 1.55em;
   font-weight: 800;
   color: #3d3d3d;
-  margin: 0 0 0.7em 0;
+  margin: 0 0 0.4em;
   line-height: 1.35;
 }
 
@@ -111,19 +107,28 @@
   font-size: 1.3em;
   font-weight: 700;
   color: #404040;
-  margin: 1.4em 0 0.5em 0;
+  margin: 0.8em 0 0.25em;
 }
 
 .template-apple-notes .markdown-body h3 {
   font-size: 1.1em;
   font-weight: 700;
   color: #404040;
-  margin: 1.2em 0 0.4em 0;
+  margin: 0.7em 0 0.2em;
 }
 
 .template-apple-notes .markdown-body p {
-  margin: 0 0 0.8em 0;
+  margin: 0 0 0.45em;
   color: #555555;
+}
+
+.template-apple-notes .markdown-body ul,
+.template-apple-notes .markdown-body ol {
+  margin: 0.2em 0 0.45em;
+}
+
+.template-apple-notes .markdown-body li {
+  margin-bottom: 0.1em;
 }
 
 .template-apple-notes .markdown-body strong {
