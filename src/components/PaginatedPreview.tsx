@@ -112,7 +112,7 @@ const PaginatedPreview = ({
   directHtml,
   markdown,
   footerEnabled = true,
-  footerText = "页脚可以在这里编辑或删除",
+  footerText = "@热可可",
   footerColor = "#C8A951",
   disablePagination = false,
 }: PaginatedPreviewProps) => {
@@ -361,7 +361,6 @@ const PaginatedPreview = ({
                   overflow: "hidden",
                   display: "flex",
                   flexDirection: "column",
-                  rowGap: footerGap,
                   background: templateBackground,
                   wordBreak: "break-word",
                   overflowWrap: "break-word",
@@ -424,6 +423,10 @@ const PaginatedPreview = ({
                 {footerEnabled && (
                   <div
                     style={{
+                      position: "absolute",
+                      bottom: padding.bottom,
+                      left: padding.x,
+                      right: padding.x,
                       height: footerHeight,
                       display: "flex",
                       alignItems: "center",
@@ -431,10 +434,6 @@ const PaginatedPreview = ({
                       fontSize: "10px",
                       color: footerColor,
                       letterSpacing: "0.02em",
-                      flexShrink: 0,
-                      margin: `0 -${padding.x}px`,
-                      marginTop: disablePagination ? 0 : "auto",
-                      padding: `0 ${padding.x}px`,
                     }}
                   >
                     <span style={{ opacity: 0.85 }}>{footerText}</span>
