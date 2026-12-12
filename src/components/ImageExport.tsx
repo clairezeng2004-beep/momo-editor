@@ -114,6 +114,7 @@ function preserveBlockPositions(source: HTMLElement, target: HTMLElement) {
   if (blocks.some((block) => !(block instanceof HTMLElement) || getComputedStyle(block).display.startsWith("inline"))) return;
 
   const bodyBounds = sourceBody.getBoundingClientRect();
+  targetBody.style.height = `${bodyBounds.height}px`;
   blocks.forEach((block, index) => {
     const targetBlock = targetBody.children[index] as HTMLElement;
     const bounds = block.getBoundingClientRect();
