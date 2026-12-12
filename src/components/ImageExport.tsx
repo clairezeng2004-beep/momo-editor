@@ -113,20 +113,26 @@ function preserveBlockPositions(source: HTMLElement, target: HTMLElement) {
   const blocks = Array.from(sourceBody.children);
   if (blocks.some((block) => !(block instanceof HTMLElement) || getComputedStyle(block).display.startsWith("inline"))) return;
 
-  const bodyBounds = sourceBody.getBoundingClientRect();
-  targetBody.style.height = `${bodyBounds.height}px`;
-  blocks.forEach((block, index) => {
-    const targetBlock = targetBody.children[index] as HTMLElement;
-    const bounds = block.getBoundingClientRect();
-    Object.assign(targetBlock.style, {
-      position: "absolute",
-      top: `${bounds.top - bodyBounds.top}px`,
-      left: `${bounds.left - bodyBounds.left}px`,
-      width: `${bounds.width}px`,
-      boxSizing: "border-box",
-      margin: "0",
+  const positionChildren = (sourceParent: HTMLElement, targetParent: HTMLElement) => {
+    const parentBounds = sourceParent.getBoundingClientRect();
+    targetParent.style.height = `${parentBounds.height}px`;
+    Array.from(sourceParent.children).forEach((block, index) => {
+      const targetBlock = targetParent.children[index] as HTMLElement;
+      const bounds = block.getBoundingClientRect();
+      Object.assign(targetBlock.style, {
+        position: "absolute",
+        top: `${bounds.top - parentBounds.top}px`,
+        left: `${bounds.left - parentBounds.left}px`,
+        width: `${bounds.width}px`,
+        boxSizing: "border-box",
+        margin: "0",
+      });
+      if (block instanceof HTMLElement && block.matches("ol, ul")) {
+        positionChildren(block, targetBlock);
+      }
     });
-  });
+  };
+  positionChildren(sourceBody, targetBody);
 }
 
 async function renderCardPng(card: HTMLElement, fontEmbedCSS: string) {
