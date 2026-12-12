@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useCallback } from "react";
+import { useRef, useEffect, useLayoutEffect, useState, useCallback } from "react";
 
 interface PaginatedPreviewProps {
   html: string;
@@ -256,10 +256,39 @@ const PaginatedPreview = ({
     setPagination({ offsets, heights });
   }, [contentAreaHeight, disablePagination, lineHeight]);
 
-  useEffect(() => {
-    const timer = setTimeout(paginate, 50);
-    return () => clearTimeout(timer);
-  }, [html, paginate, fontSize, cardWidth, cardHeight, footerEnabled, disablePagination, cardClassName]);
+  useLayoutEffect(() => {
+    const container = measureRef.current;
+    if (!container) return;
+
+    // Measure after the HTML is committed. Late assets can move line breaks
+    // after this first measurement, even when the draft itself is unchanged.
+    paginate();
+
+    let frame: number | undefined;
+    const schedulePagination = () => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        paginate();
+      });
+    };
+
+    const observer = new ResizeObserver(schedulePagination);
+    observer.observe(container);
+    container.addEventListener("load", schedulePagination, true);
+    container.addEventListener("error", schedulePagination, true);
+    document.fonts.addEventListener("loadingdone", schedulePagination);
+    document.fonts.addEventListener("loadingerror", schedulePagination);
+
+    return () => {
+      observer.disconnect();
+      container.removeEventListener("load", schedulePagination, true);
+      container.removeEventListener("error", schedulePagination, true);
+      document.fonts.removeEventListener("loadingdone", schedulePagination);
+      document.fonts.removeEventListener("loadingerror", schedulePagination);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [html, paginate, fontSize, cardWidth, cardHeight, textAlign, footerEnabled, disablePagination, cardClassName]);
 
   useEffect(() => {
     if (editableRef.current && contentRef) {
