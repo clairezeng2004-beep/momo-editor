@@ -41,6 +41,29 @@ const folderWindow = window as Window & {
   showDirectoryPicker?: (options: { mode: "readwrite" }) => Promise<FileSystemDirectoryHandle>;
 };
 
+function getExportName(firstCard: HTMLElement) {
+  const text = firstCard.querySelector<HTMLElement>(".markdown-body")?.innerText ?? "";
+  const firstLine = text.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? "";
+  const name = Array.from(firstLine.replace(/[<>:"/\\|?*\p{Cc}]/gu, "-"))
+    .slice(0, 60).join("").replace(/[. ]+$/u, "").trim();
+  if (!name) return "Momo";
+  return /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name) ? "_" + name : name;
+}
+
+async function createExportDirectory(parent: FileSystemDirectoryHandle, name: string) {
+  for (let suffix = 1; ; suffix++) {
+    const candidate = suffix === 1 ? name : name + " (" + suffix + ")";
+    try {
+      await parent.getDirectoryHandle(candidate);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NotFoundError") {
+        return parent.getDirectoryHandle(candidate, { create: true });
+      }
+      if (!(error instanceof DOMException) || error.name !== "TypeMismatchError") throw error;
+    }
+  }
+}
+
 function preserveListLines(source: HTMLElement, target: HTMLElement) {
   const textNode = source.firstChild;
   if (source.childNodes.length !== 1 || !(textNode instanceof Text)) return;
@@ -165,13 +188,13 @@ export default function ImageExport({ previewRef }: { previewRef: RefObject<HTML
     setExportStatus(destination === "folder" ? "请在浏览器中选择保存位置…" : "正在准备图片和字体…");
     let completed = 0;
     let directory: FileSystemDirectoryHandle | undefined;
-    const name = `Momo-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+    const name = getExportName(cards[0]);
 
     try {
       if (destination === "folder") {
         if (!folderWindow.showDirectoryPicker) return;
         const parent = await folderWindow.showDirectoryPicker({ mode: "readwrite" });
-        directory = await parent.getDirectoryHandle(name, { create: true });
+        directory = await createExportDirectory(parent, name);
       }
 
       setExportStatus("正在准备图片和字体…");
@@ -199,7 +222,7 @@ export default function ImageExport({ previewRef }: { previewRef: RefObject<HTML
           const url = URL.createObjectURL(blob);
           const link = document.createElement("a");
           link.href = url;
-          link.download = `${name}-第${pageName}页.png`;
+          link.download = `${name}-${page}.png`;
           link.click();
           setTimeout(() => URL.revokeObjectURL(url), 60_000);
           if (completed + 1 < pages.length) await new Promise((resolve) => setTimeout(resolve, 350));
