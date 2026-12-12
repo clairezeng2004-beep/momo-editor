@@ -34,8 +34,9 @@ import {
 const CARD_WIDTH = 420;
 const DESKTOP_MEDIA_QUERY = "(min-width: 1024px)";
 const DRAFT_FOOTER_PREFIX = "momo-draft-footer:";
-const DEFAULT_FOOTER = { enabled: true, text: "页脚可以在这里编辑或删除", color: "#C8A951" };
+const DEFAULT_FOOTER = { enabled: true, text: "@热可可", color: "#C8A951" };
 type DraftFooter = typeof DEFAULT_FOOTER;
+const LEGACY_DEFAULT_FOOTER_TEXT = "页脚可以在这里编辑或删除";
 
 function loadDraftFooter(draftId: string | undefined): DraftFooter {
   if (!draftId) return DEFAULT_FOOTER;
@@ -44,7 +45,9 @@ function loadDraftFooter(draftId: string | undefined): DraftFooter {
     const saved = JSON.parse(localStorage.getItem(DRAFT_FOOTER_PREFIX + draftId) ?? "null") as Partial<DraftFooter> | null;
     return {
       enabled: typeof saved?.enabled === "boolean" ? saved.enabled : DEFAULT_FOOTER.enabled,
-      text: typeof saved?.text === "string" ? saved.text : DEFAULT_FOOTER.text,
+      text: typeof saved?.text === "string" && saved.text !== LEGACY_DEFAULT_FOOTER_TEXT
+        ? saved.text
+        : DEFAULT_FOOTER.text,
       color: typeof saved?.color === "string" ? saved.color : DEFAULT_FOOTER.color,
     };
   } catch {
