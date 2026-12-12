@@ -103,6 +103,32 @@ function preserveListLines(source: HTMLElement, target: HTMLElement) {
   }));
 }
 
+function preserveBlockPositions(source: HTMLElement, target: HTMLElement) {
+  const sourceBody = source.querySelector<HTMLElement>(".markdown-body");
+  const targetBody = target.querySelector<HTMLElement>(".markdown-body");
+  if (!sourceBody || !targetBody) return;
+  // A loose text node would reflow when its neighboring blocks are positioned.
+  if (Array.from(sourceBody.childNodes).some((node) => node instanceof Text && node.data.trim())) return;
+
+  const blocks = Array.from(sourceBody.children);
+  if (blocks.some((block) => !(block instanceof HTMLElement) || getComputedStyle(block).display.startsWith("inline"))) return;
+
+  const bodyBounds = sourceBody.getBoundingClientRect();
+  targetBody.style.height = `${bodyBounds.height}px`;
+  blocks.forEach((block, index) => {
+    const targetBlock = targetBody.children[index] as HTMLElement;
+    const bounds = block.getBoundingClientRect();
+    Object.assign(targetBlock.style, {
+      position: "absolute",
+      top: `${bounds.top - bodyBounds.top}px`,
+      left: `${bounds.left - bodyBounds.left}px`,
+      width: `${bounds.width}px`,
+      boxSizing: "border-box",
+      margin: "0",
+    });
+  });
+}
+
 async function renderCardPng(card: HTMLElement, fontEmbedCSS: string) {
   const copy = card.cloneNode(true) as HTMLElement;
   const originals = [card, ...card.querySelectorAll<HTMLElement | SVGElement>("*")];
@@ -114,6 +140,7 @@ async function renderCardPng(card: HTMLElement, fontEmbedCSS: string) {
     const target = copies[index];
     const style = getComputedStyle(element);
     target.style.setProperty("font-size", style.fontSize);
+    target.style.setProperty("line-height", style.lineHeight);
     if (element instanceof HTMLImageElement && target instanceof HTMLImageElement) {
       // The export clone can lay out before its images decode. Keep the same
       // image box used to calculate the preview's page boundaries.
@@ -134,6 +161,8 @@ async function renderCardPng(card: HTMLElement, fontEmbedCSS: string) {
       preserveListLines(element, copies[index] as HTMLElement);
     }
   });
+
+  preserveBlockPositions(card, copy);
 
   copy.lang = card.closest("[lang]")?.getAttribute("lang") ?? document.documentElement.lang;
   const staging = document.createElement("div");
