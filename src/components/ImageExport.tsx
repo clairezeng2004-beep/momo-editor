@@ -112,7 +112,14 @@ async function renderCardPng(card: HTMLElement, fontEmbedCSS: string) {
   // the preview's actual sizes so cloned list items wrap at the same positions.
   originals.forEach((element, index) => {
     const target = copies[index];
-    target.style.setProperty("font-size", getComputedStyle(element).fontSize);
+    const style = getComputedStyle(element);
+    target.style.setProperty("font-size", style.fontSize);
+    if (element instanceof HTMLImageElement && target instanceof HTMLImageElement) {
+      // The export clone can lay out before its images decode. Keep the same
+      // image box used to calculate the preview's page boundaries.
+      target.style.width = style.width;
+      target.style.height = style.height;
+    }
     if (element instanceof HTMLCanvasElement && target instanceof HTMLCanvasElement) {
       target.getContext("2d")?.drawImage(element, 0, 0);
     }
